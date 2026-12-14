@@ -310,13 +310,17 @@ window.corroborar=async function(btn){ const row=btn.closest('.row'); const dni=
   try{ const r=await fetch('/corroborar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({dni})});
     const j=await r.json();
     if(!j.ok){ if(j.nf){ box.className='res'; box.style.background='#fff7e6'; box.style.color='#8a6d1a'; box.textContent='ℹ '+j.error; } else { box.className='res bad'; box.textContent='⚠ '+(j.error||'no se pudo'); } return; }
-    const memb=row.closest('.memb'); let nom=memb?memb.querySelector('summary').textContent.replace(/N°\s*\d+/,'').trim().toUpperCase():'';
-    const real=(j.nombre||'').toUpperCase();
+    const memb=row.closest('.memb'); let nomRaw=memb?memb.querySelector('summary').textContent.replace(/N°\s*\d+/,'').trim():'';
+    const _n=s=>String(s||'').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\s+/g,' ').trim();
+    const escrito=_n(nomRaw), real=_n(j.nombre||''), realRaw=(j.nombre||'').toUpperCase();
+    if(!escrito){ box.className='res'; box.style.background='#eef5ff'; box.style.color='#1d5fa8'; box.innerHTML='Según '+(j.fuente||'padrón')+': <b>'+realRaw+'</b> (sin nombre escrito para comparar)'; return; }
     const tok=s=>new Set(s.split(/\s+/).filter(x=>x.length>2));
-    const a=tok(nom),b=tok(real); let inter=0; a.forEach(x=>{if(b.has(x))inter++;});
+    const a=tok(escrito),b=tok(real); let inter=0; a.forEach(x=>{if(b.has(x))inter++;});
     const coincide = inter>=2 || (a.size&&inter===a.size);
     box.className='res '+(coincide?'ok':'bad');
-    box.innerHTML=(coincide?'✓ Coincide':'✗ No coincide')+' — según '+(j.fuente||'padrón')+': <b>'+real+'</b>';
+    box.innerHTML = coincide
+      ? '✓ Coincide — según '+(j.fuente||'padrón')+': <b>'+realRaw+'</b>'
+      : '✗ DISCREPANCIA — escrito: <b>'+nomRaw.toUpperCase()+'</b> · '+(j.fuente||'padrón')+': <b>'+realRaw+'</b>';
   }catch(e){ box.className='res bad'; box.textContent='⚠ error de red'; }
 };
 </script>

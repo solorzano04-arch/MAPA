@@ -140,6 +140,8 @@ mark{background:#ffe08a;padding:0 1px}
     <button class="btn" id="bBorrar">🗑 Borrar todo</button>
     <button class="btn" id="bRefrescar">⟳ Refrescar</button>
     <button class="btn" id="bMapaGen">🗺 Mapa general</button>
+    <button class="btn" id="bRevisar">🔍 Revisar</button>
+    <button class="btn" id="bDniPeru">🔎 DNI Perú</button>
     <label class="switch" title="Apágalo para ocultar los campos técnicos de sistema"><span>Vista total</span><input type="checkbox" id="swVista" checked><span class="slider"></span></label>
     <button class="btn g" id="bGuardar">💾 Guardar</button>
   </div>
@@ -327,14 +329,20 @@ function fila(obj,k,label,allowEdit,path){
 }
 function editar(btn){
   const row=btn.closest('.row'), v=row.querySelector('.v'), orig=v.textContent;
-  v.innerHTML=`<input style="text-transform:uppercase" value="${esc(orig)}">`;
+  const esDni=DNIS.includes(row.dataset.k);
+  const inp = esDni
+    ? `<input inputmode="numeric" maxlength="8" value="${esc(orig)}" oninput="this.value=this.value.replace(/\D/g,'').slice(0,8)">`
+    : `<input style="text-transform:uppercase" value="${esc(orig)}" oninput="this.value=this.value.toUpperCase().replace(/^\s+/,'').replace(/\s{2,}/g,' ')">`;
+  v.innerHTML=inp;
   row.querySelector('.acc').innerHTML=`<button class="mini save" onclick="guardarCampo(this)">Guardar</button> `+
     `<button class="mini" onclick="cancelar(this,'${esc(orig)}')">Cancelar</button>`;
   v.querySelector('input').focus();
 }
 function guardarCampo(btn){
   const row=btn.closest('.row'), inp=row.querySelector('input');
-  const nv=inp.value.toUpperCase().replace(/\s+/g,' ').trim();  // MAYUSCULAS y sin dobles espacios
+  const esDni=DNIS.includes(row.dataset.k);
+  const nv=esDni ? inp.value.replace(/\D/g,'').slice(0,8)
+                 : inp.value.toUpperCase().replace(/\s+/g,' ').trim();  // texto: MAYUSCULAS, sin dobles ni espacios de borde; DNI: solo numeros, tope 8
   if(row.dataset.path) setPath(CASOS[sel], row.dataset.path, nv);
   row.querySelector('.v').innerHTML=hl(nv); row.classList.add('edited');
   // si edité nombres/apellidos de un miembro, refresco su encabezado y el panel izquierdo
@@ -581,6 +589,35 @@ function confirmarMapaGen(){
   modalMsg('Coordenadas listas', n?('Se actualizaron '+n+' vivienda(s). Recuerda pulsar 💾 Guardar para escribirlas en el XML.'):'No moviste ninguna vivienda.',[{txt:'OK',cls:'am-ok'}]);
 }
 
+// ---------- AUDITORIA: minusculas y doble espacio ----------
+function _malTexto(k,val){
+  if(typeof val!=='string' || !val) return null;
+  if(DNIS.includes(k) || esFecha(k,val) || esBasura(k)) return null;
+  var dbl=/\s{2,}/.test(val) || /^\s|\s$/.test(val);
+  var low=/[a-záéíóúüñ]/.test(val);
+  return (dbl||low) ? {dbl:dbl, low:low} : null;
+}
+function _walkCaso(caso,i,out){
+  function rec(obj,base){ for(var k in obj){ if(!obj.hasOwnProperty(k)) continue; var val=obj[k], path=base?base+'.'+k:k;
+    if(val && typeof val==='object'){ rec(val,path); } else { var m=_malTexto(k,val); if(m) out.push({i:i,path:path,key:k,val:val}); } } }
+  if(caso.vivienda) rec(caso.vivienda,'vivienda');
+  if(caso.hogar) rec(caso.hogar,'hogar');
+  if(caso.miembros) caso.miembros.forEach(function(m,mi){ if(m.c200) rec(m.c200,'miembros.'+mi+'.c200'); if(m.detalle) rec(m.detalle,'miembros.'+mi+'.detalle'); });
+  if(caso.visitas) caso.visitas.forEach(function(v,vi){ rec(v,'visitas.'+vi); });
+}
+function auditar(){
+  var pr=[]; CASOS.forEach(function(c,i){ _walkCaso(c,i,pr); });
+  if(!pr.length){ modalMsg('Revisión','✓ Todo limpio: ningún campo con minúsculas ni doble espacio.',[{txt:'OK',cls:'am-ok'}]); return; }
+  var html='<div style="max-height:42vh;overflow:auto">';
+  pr.slice(0,250).forEach(function(p){ var v=CASOS[p.i].vivienda||{}; var et=(v.SELVIV!=null?('Sel '+v.SELVIV):('Viv '+(CASOS[p.i].vivienda_nro||'?')));
+    html+='<div style="padding:4px 0;border-bottom:1px solid #eef1f5;font-size:12.5px"><b>'+esc(String(et))+'</b> · '+esc(p.key)+': <span style="color:#b33">'+esc(p.val)+'</span></div>'; });
+  html+='</div>';
+  modalMsg('Revisión — '+pr.length+' campo(s) por corregir (minúscula o doble espacio)', html, [
+    {txt:'Cerrar',cls:'am-no'},
+    {txt:'Normalizar todo',cls:'am-ok',fn:function(){ var n=0; pr.forEach(function(p){ var nv=String(p.val).toUpperCase().replace(/\s+/g,' ').trim(); if(nv!==p.val){ setPath(CASOS[p.i],p.path,nv); n++; } }); render(sel); pintarLista(); modalMsg('Listo','Se normalizaron '+n+' campo(s) (MAYÚSCULAS, sin dobles ni espacios de borde). Recuerda 💾 Guardar para escribirlo al XML.',[{txt:'OK',cls:'am-ok'}]); }}
+  ]);
+}
+
 function render(i){ sel=i; MAPGRUPOS=[]; pintarLista(); const c=CASOS[i]; if(!c){document.getElementById('main').innerHTML='<div class="empty">No hay viviendas. Usa ➕ Añadir XML.</div>';return;}
   const v=c.vivienda||{}, h=c.hogar||{};
   const ubic=['NOMDEP','NOMPROV','NOMDIS','NOMCCPP'].map(k=>v[k]).filter(Boolean).join(' / ');
@@ -663,6 +700,8 @@ document.getElementById('swLbl').addEventListener('change',function(e){
     _ltile=L.tileLayer('https://{s}.google.com/vt/lyrs='+(lbl?'y':'s')+'&x={x}&y={y}&z={z}',{subdomains:['mt0','mt1','mt2','mt3'],maxZoom:20}).addTo(_mapa); }
 });
 document.getElementById('bMapaGen').onclick=abrirMapaGeneral;
+document.getElementById('bDniPeru').onclick=function(){ window.open('https://dniperu.com/','_blank'); };
+document.getElementById('bRevisar').onclick=auditar;
 document.getElementById('mgLbl').addEventListener('change',function(e){ var lbl=e.target.checked;
   if(_GEN.gmap) _GEN.gmap.setMapTypeId(lbl?'hybrid':'satellite');
   if(_GEN.lmap&&_GEN.ltile){ _GEN.lmap.removeLayer(_GEN.ltile);

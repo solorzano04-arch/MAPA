@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.14-2",
+  "version": "2026.12.14-3",
   "files": ["visor2.py", "visor_server.py", "visor_epen.py", "dic_data.py", "dic_valores.py"],
-  "nota": "VisorEPEN: soporte POST para proveedores DNI (json.pe) + mapa general, seleccionar todas, DNI del jefe bajo su nombre"
+  "nota": "Botones Revisar (auditoria minusculas/doble espacio) y DNI Peru; reglas de tecleo (texto MAYUS vivo, DNI solo numeros tope 8); corroborar marca DISCREPANCIA; soporte POST (json.pe); mapa general; seleccionar todas; DNI del jefe bajo su nombre"
 }
