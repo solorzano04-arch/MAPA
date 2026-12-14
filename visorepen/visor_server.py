@@ -165,6 +165,10 @@ CONFIG_EJEMPLO = {
         {"nombre": "factiliza", "registro": "https://factiliza.com",
          "endpoint": "https://api.factiliza.com/v1/dni/info/{dni}",
          "auth_header": "Authorization", "auth_value": "Bearer PEGA_TU_TOKEN_FACTILIZA",
+         "campo_nombre": "nombre_completo"},
+        {"nombre": "json.pe", "registro": "https://json.pe",
+         "endpoint": "https://api.json.pe/api/dni", "method": "POST", "body_dni_field": "dni",
+         "auth_header": "Authorization", "auth_value": "Bearer PEGA_TU_TOKEN_JSONPE",
          "campo_nombre": "nombre_completo"}
     ]
 }
@@ -210,8 +214,15 @@ def _consulta_una(prov, dni):
     if not _token_ok(av):
         return {"estado": "sin_token"}
     url = prov["endpoint"].format(dni=dni)
-    req = urllib.request.Request(url, headers={prov.get("auth_header", "Authorization"): av,
-                                               "Accept": "application/json"})
+    headers = {prov.get("auth_header", "Authorization"): av, "Accept": "application/json"}
+    metodo = (prov.get("method") or "GET").upper()
+    if metodo == "POST":
+        campo = prov.get("body_dni_field", "dni")
+        cuerpo = json.dumps({campo: dni}).encode("utf-8")
+        headers["Content-Type"] = "application/json"
+        req = urllib.request.Request(url, data=cuerpo, headers=headers, method="POST")
+    else:
+        req = urllib.request.Request(url, headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=12) as r:
             data = json.loads(r.read().decode("utf-8", "replace"))

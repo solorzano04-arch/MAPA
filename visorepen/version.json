@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.14-1",
+  "version": "2026.12.14-2",
   "files": ["visor2.py", "visor_server.py", "visor_epen.py", "dic_data.py", "dic_valores.py"],
-  "nota": "VisorEPEN: mapa general, seleccionar todas, DNI del jefe bajo su nombre"
+  "nota": "VisorEPEN: soporte POST para proveedores DNI (json.pe) + mapa general, seleccionar todas, DNI del jefe bajo su nombre"
 }
