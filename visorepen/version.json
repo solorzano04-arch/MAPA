@@ -1,0 +1,5 @@
+{
+  "version": "2026.12.14-1",
+  "files": ["visor2.py", "visor_server.py", "visor_epen.py", "dic_data.py", "dic_valores.py"],
+  "nota": "VisorEPEN: mapa general, seleccionar todas, DNI del jefe bajo su nombre"
+}
